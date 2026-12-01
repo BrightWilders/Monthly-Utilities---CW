@@ -210,7 +210,7 @@
 .compact-drop {display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px dashed #94a3b8;border-radius:8px;padding:8px 12px;font-size:13px}
 .compact-drop input {width:auto;max-width:100%;border:0;padding:2px;margin-left:auto}
 #scanPanel {padding:10px 14px} #scanStatus,#scanCheck {font-size:13px;margin:7px 0} details summary {cursor:pointer;font-size:13px;color:#475569}
-.summary-table th:first-child,.summary-table td:first-child {width:35%} .summary-table th:last-child {width:90px!important}
+.summary-table {width:100%;max-width:440px;table-layout:fixed} .summary-table th:first-child,.summary-table td:first-child {width:28%} .summary-table th:last-child {width:160px!important} .summary-table td:last-child {white-space:nowrap;text-align:right} .summary-table .copy-gl-btn {min-width:70px;margin:0 0 0 4px;padding:6px 8px} @media(max-width:400px){.summary-table th:last-child{width:142px!important}.summary-table .copy-gl-btn{min-width:62px;font-size:11px}}
 .summary-table td {font-size:16px;padding:7px} .copy-gl-btn {font-size:13px} h2 {font-size:20px;margin-bottom:10px}
 @media print {button {display:none} .card {break-inside:avoid}}
 </style></head>
@@ -649,8 +649,15 @@
           const glCell =
             document.createElement('td');
 
-          glCell.textContent =
-            gl;
+          glCell.textContent = gl;
+          const glCopyButton = document.createElement('button');
+          glCopyButton.type = 'button';
+          glCopyButton.className = 'copy-gl-btn';
+          
+          glCopyButton.textContent = 'Copy GL';
+          glCopyButton.setAttribute('aria-label', 'Copy GL account ' + gl);
+          glCopyButton.addEventListener('click', () => copyAmount(gl, glCopyButton, true));
+
 
 
           const amountCell =
@@ -675,7 +682,7 @@
             'copy-gl-btn';
 
           copyButton.textContent =
-            'Copy';
+            'Copy $';
 
 
           copyButton.addEventListener(
@@ -691,6 +698,7 @@
           );
 
 
+          copyCell.appendChild(glCopyButton);
           copyCell.appendChild(
             copyButton
           );
@@ -754,7 +762,7 @@
         'copy-gl-btn';
 
       totalCopyButton.textContent =
-        'Copy';
+        'Copy $';
 
 
       totalCopyButton.addEventListener(
@@ -796,11 +804,12 @@
 
     function copyAmount(
       amount,
-      button
+      button,
+      asGL = false
     ) {
 
       const value =
-        Number(amount).toFixed(2);
+        asGL ? String(amount) : Number(amount).toFixed(2);
 
 
       const temp =
