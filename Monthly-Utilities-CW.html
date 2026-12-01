@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Monthly Utilities GL Summary</title>
+  <title>Utilities GL Split</title>
 
   <style>
     body {
@@ -203,32 +203,69 @@
       }
     }
   </style>
-</head>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<style>@media print{#scanPanel{display:none}}</style>
+<style>
+.layout {display:flex;flex-direction:column;gap:0;align-items:stretch}
+.compact-drop {display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px dashed #94a3b8;border-radius:8px;padding:8px 12px;font-size:13px}
+.compact-drop input {width:auto;max-width:100%;border:0;padding:2px;margin-left:auto}
+#scanPanel {padding:10px 14px} #scanStatus,#scanCheck {font-size:13px;margin:7px 0} details summary {cursor:pointer;font-size:13px;color:#475569}
+.summary-table th:first-child,.summary-table td:first-child {width:35%} .summary-table th:last-child {width:90px!important}
+.summary-table td {font-size:16px;padding:7px} .copy-gl-btn {font-size:13px} h2 {font-size:20px;margin-bottom:10px}
+@media print {button {display:none} .card {break-inside:avoid}}
+</style></head>
 
 <body>
 
   <div class="page">
 
     <div class="header">
-      <h1>Monthly Utilities GL Summary</h1>
+      <h1>Utilities GL Split</h1>
       <p>
-        Enter monthly utility amounts. CC fee stays fixed at $3.07.
+        Paste an invoice screenshot to calculate the Ramp GL split. CC fee stays fixed at $3.07.
         Credits can be added only when needed.
       </p>
     </div>
 
 
-    <div class="card">
-      <label>Month</label>
-      <input id="month" type="month" style="max-width: 180px;" />
-    </div>
-
-
-    <div class="layout">
+    <div class="card" id="scanPanel">
+<div id="scanDrop" class="compact-drop">
+<strong>Invoice screenshot</strong><span>Paste (Cmd + V) or drag and drop</span>
+<input id="scanFile" type="file" accept="image/*" aria-label="Upload invoice screenshot">
+</div><p id="scanStatus" role="status">Ready to read invoice.</p>
+<details><summary>Review extracted text / correct OCR</summary><textarea id="scanText"></textarea><button onclick="if(!busy)applyScan()">Apply extracted text</button></details>
+</div><div class="layout">
 
       <div class="card">
 
-        <h2 style="margin-top:0;">Monthly Entry</h2>
+        <h2 style="margin-top:0;">GL Summary – Ramp Split</h2>
+        <p id="scanCheck" aria-live="polite">Invoice total not verified.</p>
+
+        <table class="summary-table">
+
+          <thead>
+            <tr>
+              <th>GL</th>
+              <th>Amount</th>
+              <th style="width:70px;"></th>
+            </tr>
+          </thead>
+
+          <tbody id="summaryBody"></tbody>
+
+        </table>
+
+        <button
+          class="secondary"
+          onclick="window.print()">
+          Print / Save PDF
+        </button>
+
+      </div>
+
+      <div class="card">
+
+        <h2 style="margin-top:0;">Detailed Entry</h2>
 
         <table>
 
@@ -271,43 +308,6 @@
       </div>
 
 
-      <div class="card">
-
-        <h2 style="margin-top:0;">GL Summary</h2>
-
-        <table class="summary-table">
-
-          <thead>
-            <tr>
-              <th>GL</th>
-              <th>Amount</th>
-              <th style="width:70px;"></th>
-            </tr>
-          </thead>
-
-          <tbody id="summaryBody"></tbody>
-
-        </table>
-
-
-        <button onclick="copySummary()">
-          Copy Summary
-        </button>
-
-        <button
-          class="secondary"
-          onclick="window.print()">
-          Print / Save PDF
-        </button>
-
-
-        <h2>Copy/Paste Summary</h2>
-
-        <textarea
-          id="copyBox"
-          readonly></textarea>
-
-      </div>
 
     </div>
 
@@ -401,16 +401,6 @@
     let rows = [];
 
 
-    function setCurrentMonth() {
-      const today = new Date();
-
-      document.getElementById('month').value =
-        today.getFullYear() +
-        '-' +
-        String(today.getMonth() + 1).padStart(2, '0');
-    }
-
-
     function money(value) {
       return (Number(value) || 0).toLocaleString('en-US', {
         style: 'currency',
@@ -420,6 +410,7 @@
 
 
     function resetTemplate() {
+      if (typeof window.scanReady !== "undefined") expected=null;
       rows = JSON.parse(JSON.stringify(defaultRows));
       render();
     }
@@ -800,68 +791,6 @@
       summaryBody.appendChild(
         totalRow
       );
-
-
-      updateCopyBox(
-        summary,
-        grandTotal
-      );
-    }
-
-
-    function updateCopyBox(
-      summary,
-      grandTotal
-    ) {
-
-      const monthValue =
-        document.getElementById('month').value;
-
-
-      const monthText =
-        monthValue
-          ? new Date(
-              monthValue + '-01'
-            ).toLocaleString(
-              'en-US',
-              {
-                month: 'long',
-                year: 'numeric'
-              }
-            )
-          : '';
-
-
-      let text = '';
-
-
-      if (monthText) {
-        text +=
-          `${monthText} Utilities GL Summary\n\n`;
-      }
-
-
-      text +=
-        `GL\tAmount\n`;
-
-
-      Object.keys(summary)
-        .sort()
-        .forEach(gl => {
-
-          text +=
-            `${gl}\t${money(summary[gl])}\n`;
-
-        });
-
-
-      text +=
-        `Grand Total\t${money(grandTotal)}`;
-
-
-      document.getElementById(
-        'copyBox'
-      ).value = text;
     }
 
 
@@ -969,33 +898,6 @@
     }
 
 
-    function copySummary() {
-
-      const copyBox =
-        document.getElementById('copyBox');
-
-
-      copyBox.focus();
-
-      copyBox.select();
-
-      copyBox.setSelectionRange(
-        0,
-        copyBox.value.length
-      );
-
-
-      document.execCommand(
-        'copy'
-      );
-
-
-      alert(
-        'Summary copied!'
-      );
-    }
-
-
     document.addEventListener(
       'keydown',
       function(e) {
@@ -1049,18 +951,86 @@
     );
 
 
-    document
-      .getElementById('month')
-      .addEventListener(
-        'change',
-        renderSummary
-      );
-
-
-    setCurrentMonth();
-
     resetTemplate();
 
+const rules = [/domestic\s+water/i,/sewer\s*[/ ]\s*wastewater|sewer/i,/solid\s+waste\s*[/ ]\s*recycling|solid\s+waste\s+service/i,/stormwater/i,/natural\s+gas\s+(?:residential|commercial|service)/i,/reclaimed\s+water/i,/(?:utility|unlity)\s+tax\s+(?:(?:on|an)\s+)?(?:natural\s+)?gas/i,/(?:utility|unlity)\s+tax\s+(?:(?:on|an)\s+)?water/i,/franchise\s+fee/i,/state\s+gross(?:\s+receipts)?\s+tax/i];
+let expected = null, busy = false, scanWarnings = [];
+const statusEl = document.getElementById('scanStatus');
+function parseInvoice(text) {
+ const passes=text.split(/\n--- OCR PASS ---\n/), values=Array(10).fill(''), warnings=[];
+ const candidates=Array.from({length:10},()=>new Set()), totals=new Set(), taxes=new Set();
+ const amount=line=>{const m=[...line.matchAll(/(?:-\s*)?\$?\s*\d[\d,]*\.\d{2}(?!\d)/g)];return m.length?Number(m.at(-1)[0].replace(/[$,\s]/g,'')):null;};
+ for(const pass of passes){for(const line of pass.split(/\r?\n/)){
+  const n=amount(line); if(n===null)continue;
+  if(/total\s+current\s+charges/i.test(line)){totals.add(n);continue;}
+  if(/taxes\s+and\s+franchise/i.test(line)){taxes.add(n);continue;}
+  const i=rules.findIndex(r=>r.test(line)); if(i<0)continue;
+  // Usage is not a charge; require a separate trailing amount on metered lines.
+  if(/usage/i.test(line)&&! /\$\s*[\d,]+\.\d{2}\s*$/.test(line)&&! /usage\s+\d+(?:\.\d+)?\s+\d[\d,]*\.\d{2}\s*$/i.test(line))continue;
+  candidates[i].add(n.toFixed(2));
+  // A leading 5 can be a misread dollar sign. Keep both possibilities
+  // until the printed subtotal independently resolves the ambiguity.
+  const tail=line.match(/(?:^|\s)5(\d[\d,]*\.\d{2})\s*$/);
+  if(i>=6 && tail) candidates[i].add(Number(tail[1].replace(/,/g,'')).toFixed(2));
+ }}
+ if(taxes.size===1 && candidates.slice(6).every(c=>c.size>0)){
+  const target=Math.round([...taxes][0]*100), matches=[];
+  function visit(i, chosen, sum){
+   if(i===10){if(sum===target)matches.push(chosen);return;}
+   for(const v of candidates[i])visit(i+1,[...chosen,v],sum+Math.round(Number(v)*100));
+  }
+  if(candidates.slice(6).reduce((n,c)=>n*c.size,1)<=10000)visit(6,[],0);
+  if(matches.length===1)matches[0].forEach((v,j)=>{candidates[j+6]=new Set([v]);});
+ }
+ candidates.forEach((c,i)=>{if(c.size===1)values[i]=[...c][0];else if(c.size>1)warnings.push('Conflicting readings: '+defaultRows[i].type);});
+ const total=totals.size===1?[...totals][0]:null;
+ if(totals.size>1)warnings.push('Conflicting invoice totals');
+ if(taxes.size===1 && values.slice(6).every(v=>v!=='')){
+  const sum=values.slice(6).reduce((a,v)=>a+Math.round(Number(v)*100),0);
+  if(sum!==Math.round([...taxes][0]*100))warnings.push('Tax breakdown does not match printed tax subtotal');
+ }
+ return {values,total,warnings};
+}
+async function enhancedImage(file, lower=false, contrast=false){
+ const img=await createImageBitmap(file); const y=lower?Math.floor(img.height*.40):0;
+ const h=img.height-y, scale=Math.min(4,Math.max(1,2400/img.width));
+ const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(h*scale);
+ const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
+ ctx.filter=contrast?'grayscale(1) contrast(1.65)':'grayscale(1)';ctx.drawImage(img,0,y,img.width,h,0,0,c.width,c.height);img.close();return c;
+}
+function validateScan(){
+ const el=document.getElementById('scanCheck'); if(expected===null){el.textContent='Invoice total not verified.';return;}
+ const sum=rows.filter(r=>!r.fixed).reduce((s,r)=>s+Math.round((Number(r.amount)||0)*100),0);
+ const diff=sum-Math.round(expected*100); const missing=rows.filter(r=>!r.fixed && r.amount==='').length;
+ el.textContent='Invoice charges: '+money(expected)+' | Difference: '+money(diff/100)+(diff===0&&!missing&&!scanWarnings.length?' | Totals match — review coding and amounts.':' | Review required'+(missing?' ('+missing+' blank rows)':''));
+ el.style.color=diff===0&&!missing&&!scanWarnings.length?'#166534':'#b45309';
+}
+function applyScan(){
+ const result=parseInvoice(document.getElementById('scanText').value);
+ rows=JSON.parse(JSON.stringify(defaultRows)); result.values.forEach((v,i)=>rows[i].amount=v); expected=result.total; scanWarnings=result.warnings;
+ render(); validateScan(); statusEl.textContent='Extracted '+result.values.filter(v=>v!=='').length+' of 10 standard charges. '+result.warnings.join('; ')+' Review any missing charges, credits or unusual lines. CC fee remains $3.07.';
+}
+async function scanImage(file){
+ if(!file||!file.type.startsWith('image/')||busy)return;
+ busy=true; expected=null; scanWarnings=[]; rows=JSON.parse(JSON.stringify(defaultRows));render();validateScan();document.getElementById('scanText').value='';
+ statusEl.textContent='Reading screenshot…'; let worker;
+ try { if(!window.Tesseract)throw Error('OCR library unavailable. Check your internet connection.');
+ worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')statusEl.textContent='Reading screenshot… '+Math.round(m.progress*100)+'%';}});
+ await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
+ const texts=[];
+ for(const [source,mode] of [[file,'6'],[await enhancedImage(file,false,false),'6'],[await enhancedImage(file,false,true),'4'],[await enhancedImage(file,true,true),'6']]){
+  await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
+  const result=await worker.recognize(source);texts.push(result.data.text);
+ }
+ document.getElementById('scanText').value=texts.join('\n--- OCR PASS ---\n');applyScan();
+ }catch(e){statusEl.textContent='Could not read screenshot: '+e.message+'. You can enter amounts manually.';}finally{if(worker)await worker.terminate();busy=false;document.getElementById('scanFile').value='';}
+}
+document.getElementById('scanFile').addEventListener('change',e=>scanImage(e.target.files[0]));
+document.addEventListener('paste',e=>{const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(item){e.preventDefault();scanImage(item.getAsFile());}});
+const drop=document.getElementById('scanDrop');drop.addEventListener('dragover',e=>e.preventDefault());drop.addEventListener('drop',e=>{e.preventDefault();scanImage(e.dataTransfer.files[0]);});
+
+window.scanReady=true;
+const originalRenderSummary=renderSummary; renderSummary=function(){originalRenderSummary();validateScan();};
   </script>
 
 </body>
